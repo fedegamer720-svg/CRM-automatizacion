@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LocalCRM — Gestión de Contactos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg:#08090d;
+  --surface:#111318;
+  --surface2:#181b24;
+  --surface3:#1f2330;
+  --border:#21263a;
+  --border2:#2b3050;
+  --blue:#5b96f8;
+  --blue-light:rgba(91,150,248,.13);
+  --blue-dark:#3a74dd;
+  --green:#34d399;
+  --green-light:rgba(52,211,153,.12);
+  --orange:#fbbf24;
+  --orange-light:rgba(251,191,36,.12);
+  --red:#f87171;
+  --red-light:rgba(248,113,113,.12);
+  --text:#dde2f0;
+  --text-2:#7a8299;
+  --text-3:#3d4460;
+  --radius:14px;
+  --radius-sm:8px;
+  --shadow:0 2px 10px rgba(0,0,0,.5);
+  --shadow-lg:0 10px 48px rgba(0,0,0,.7);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+
+/* ── ETHEREAL BG — pure CSS, no JS, GPU-only ── */
+#eth{position:fixed;inset:0;z-index:0;pointer-events:none;contain:strict;overflow:hidden}
+.eb{position:absolute;border-radius:50%;will-change:transform,filter;backface-visibility:hidden}
+.eb1{width:90vmax;height:90vmax;top:-35%;left:-35%;
+  background:radial-gradient(ellipse at 38% 42%,rgba(60,90,255,.32) 0%,transparent 68%);
+  animation:ebA 20s ease-in-out infinite alternate}
+.eb2{width:75vmax;height:75vmax;bottom:-30%;right:-25%;
+  background:radial-gradient(ellipse at 58% 55%,rgba(100,40,200,.26) 0%,transparent 65%);
+  animation:ebB 26s ease-in-out infinite alternate}
+.eb3{width:55vmax;height:55vmax;top:25%;left:20%;
+  background:radial-gradient(ellipse at 50% 50%,rgba(20,60,180,.20) 0%,transparent 65%);
+  animation:ebC 34s ease-in-out infinite alternate}
+@keyframes ebA{0%{transform:translate(0,0) scale(1) rotate(0deg);filter:hue-rotate(0deg)}
+  60%{transform:translate(7%,11%) scale(1.06) rotate(18deg);filter:hue-rotate(50deg)}
+  100%{transform:translate(-4%,5%) scale(.94) rotate(-9deg);filter:hue-rotate(110deg)}}
+@keyframes ebB{0%{transform:translate(0,0) scale(1) rotate(0deg);filter:hue-rotate(180deg)}
+  60%{transform:translate(-9%,-7%) scale(1.09) rotate(-22deg);filter:hue-rotate(240deg)}
+  100%{transform:translate(5%,-10%) scale(.91) rotate(12deg);filter:hue-rotate(300deg)}}
+@keyframes ebC{0%{transform:translate(0,0) scale(1) rotate(0deg);filter:hue-rotate(90deg)}
+  100%{transform:translate(-6%,9%) scale(1.12) rotate(35deg);filter:hue-rotate(200deg)}}
+#eth-v{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(4,5,9,.55) 100%)}
+
+/* content above bg */
+#config-overlay,#app,#toast{position:relative;z-index:1}
+
+/* ── CONFIG MODAL ── */
+#config-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(4,5,9,.65);backdrop-filter:blur(10px)}
+#config-box{background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:40px;width:min(480px,92vw);box-shadow:var(--shadow-lg)}
+#config-box h2{font-family:'Syne',sans-serif;font-size:1.45rem;margin-bottom:6px;color:var(--text)}
+#config-box>p{color:var(--text-2);font-size:.88rem;margin-bottom:26px}
+.cfg-field{margin-bottom:15px}
+.cfg-field label{display:block;font-size:.8rem;font-weight:500;color:var(--text-2);margin-bottom:5px}
+.cfg-field input{width:100%;padding:10px 13px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.88rem;outline:none;transition:border-color .2s;background:var(--surface2);color:var(--text)}
+.cfg-field input:focus{border-color:var(--blue)}
+.btn-primary{background:var(--blue);color:#fff;border:none;padding:12px 24px;border-radius:var(--radius-sm);font-family:'Syne',sans-serif;font-weight:600;font-size:.93rem;cursor:pointer;width:100%;margin-top:8px;transition:background .15s,transform .1s}
+.btn-primary:hover{background:var(--blue-dark)}
+.btn-primary:active{transform:scale(.98)}
+
+/* ── LAYOUT ── */
+#app{display:none;min-height:100vh}
+.sidebar{position:fixed;top:0;left:0;bottom:0;width:230px;background:rgba(10,11,16,.9);border-right:1px solid var(--border);backdrop-filter:blur(16px);padding:20px 13px;display:flex;flex-direction:column;gap:3px;z-index:100}
+.sidebar-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.18rem;color:var(--blue);display:flex;align-items:center;gap:8px;padding:4px 10px 20px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:var(--radius-sm);cursor:pointer;font-weight:500;color:var(--text-2);transition:all .14s;font-size:.9rem;border:none;background:transparent;width:100%;text-align:left;position:relative}
+.nav-item:hover{background:var(--surface3);color:var(--text)}
+.nav-item.active{background:var(--blue-light);color:var(--blue);font-weight:600}
+.nav-item .icon{font-size:.95rem;width:16px;text-align:center}
+.sidebar-footer{margin-top:auto;padding-top:13px;border-top:1px solid var(--border)}
+.btn-settings{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:var(--radius-sm);cursor:pointer;font-size:.82rem;color:var(--text-3);background:transparent;border:none;width:100%;transition:all .14s}
+.btn-settings:hover{color:var(--text-2);background:var(--surface3)}
+.main{margin-left:230px;padding:26px 30px;min-height:100vh}
+.main-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.page-title{font-family:'Syne',sans-serif;font-weight:700;font-size:1.45rem;color:var(--text)}
+.page-subtitle{color:var(--text-2);font-size:.86rem;margin-top:2px}
+.header-actions{display:flex;gap:9px;align-items:center}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:.72rem;font-weight:600}
+.badge-new{background:var(--blue-light);color:var(--blue)}
+.badge-hot{background:var(--red-light);color:var(--red)}
+.badge-warm{background:var(--orange-light);color:var(--orange)}
+.badge-cold{background:var(--surface3);color:var(--text-2)}
+.badge-client{background:var(--green-light);color:var(--green)}
+.badge-disc{background:var(--surface2);color:var(--text-3)}
+.notif-badge{position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;border-radius:99px;font-size:.6rem;font-weight:700;min-width:15px;height:15px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+
+/* ── STAT CARDS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:24px}
+.stat-card{background:var(--surface);border-radius:var(--radius);padding:17px 19px;border:1px solid var(--border);box-shadow:var(--shadow)}
+.stat-label{font-size:.73rem;color:var(--text-2);font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+.stat-value{font-family:'Syne',sans-serif;font-weight:700;font-size:1.85rem;margin:5px 0 3px}
+.stat-sub{font-size:.78rem;color:var(--text-3)}
+.stat-icon{font-size:1.25rem;margin-bottom:6px}
+.stat-blue .stat-value{color:var(--blue)}
+.stat-red .stat-value{color:var(--red)}
+.stat-green .stat-value{color:var(--green)}
+.stat-orange .stat-value{color:var(--orange)}
+
+/* ── FILTERS ── */
+.filters-bar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:17px;align-items:center}
+.filter-group{display:flex;gap:5px;align-items:center}
+.filter-label{font-size:.76rem;color:var(--text-2);font-weight:500}
+.filter-btn{padding:5px 12px;border-radius:99px;border:1.5px solid var(--border2);background:var(--surface2);font-size:.78rem;font-weight:500;cursor:pointer;transition:all .14s;color:var(--text-2)}
+.filter-btn:hover{border-color:var(--blue);color:var(--blue)}
+.filter-btn.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.search-box{display:flex;align-items:center;gap:7px;background:var(--surface2);border:1.5px solid var(--border2);border-radius:var(--radius-sm);padding:6px 12px;flex:1;max-width:270px}
+.search-box input{border:none;outline:none;font-family:inherit;font-size:.86rem;background:transparent;color:var(--text);width:100%}
+.search-box input::placeholder{color:var(--text-3)}
+.search-box .icon{color:var(--text-3);font-size:.88rem}
+
+/* ── KANBAN ── */
+.kanban-scroll{overflow-x:auto;padding-bottom:13px}
+.kanban-board{display:flex;gap:11px;min-width:860px}
+.kanban-col{flex:1;min-width:170px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 8px}
+.kanban-col-header{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 9px}
+.col-title{font-weight:600;font-size:.82rem;color:var(--text-2)}
+.col-count{background:var(--surface3);color:var(--text-2);border-radius:99px;padding:1px 7px;font-size:.72rem;font-weight:600}
+.kanban-cards{display:flex;flex-direction:column;gap:6px;min-height:70px}
+.contact-card{background:var(--surface2);border-radius:8px;padding:10px;cursor:grab;border:1.5px solid transparent;transition:border-color .14s,background .14s;position:relative}
+.contact-card:hover{border-color:var(--blue);background:var(--surface3)}
+.contact-card.dragging{opacity:.4;border-style:dashed;border-color:var(--blue)}
+.card-name{font-weight:600;font-size:.86rem;margin-bottom:3px;color:var(--text)}
+.card-phone{font-size:.74rem;color:var(--text-2)}
+.card-badges{display:flex;gap:3px;margin-top:6px;flex-wrap:wrap}
+.card-alert{position:absolute;top:7px;right:7px;font-size:.7rem;color:var(--orange)}
+.channel-wa{color:#25D366}.channel-ig{color:#E1306C}
+
+/* ── TABLE ── */
+.table-wrap{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th{background:var(--surface2);padding:10px 14px;text-align:left;font-size:.71rem;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.td-name{font-weight:500}
+.action-btn{background:transparent;border:none;cursor:pointer;color:var(--text-3);font-size:.9rem;padding:3px 5px;border-radius:5px;transition:all .14s}
+.action-btn:hover{background:var(--blue-light);color:var(--blue)}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(4,5,9,.7);backdrop-filter:blur(6px);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:18px;width:min(600px,94vw);max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-lg);animation:su .18s ease}
+@keyframes su{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-header{padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;color:var(--text)}
+.modal-close{background:var(--surface3);border:none;border-radius:99px;width:28px;height:28px;cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center;color:var(--text-2);transition:all .14s}
+.modal-close:hover{background:var(--border2);color:var(--text)}
+.modal-body{padding:16px 20px 24px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-field{display:flex;flex-direction:column;gap:5px}
+.form-field.full{grid-column:1/-1}
+.form-field label{font-size:.76rem;font-weight:500;color:var(--text-2)}
+.form-field input,.form-field select,.form-field textarea{padding:8px 10px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.86rem;outline:none;transition:border-color .2s;color:var(--text);background:var(--surface2)}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:var(--blue)}
+.form-field textarea{resize:vertical;min-height:72px}
+.form-field select option{background:var(--surface2)}
+.modal-footer{padding:0 20px 20px;display:flex;gap:9px;justify-content:flex-end}
+.btn-secondary{padding:8px 16px;border-radius:var(--radius-sm);border:1.5px solid var(--border2);background:var(--surface2);font-family:inherit;font-size:.86rem;cursor:pointer;color:var(--text-2);font-weight:500;transition:all .14s}
+.btn-secondary:hover{background:var(--surface3)}
+
+/* ── CONVERSATIONS ── */
+.conv-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.conv-item{background:var(--surface2);border-radius:8px;padding:10px 12px}
+.conv-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.conv-type{font-size:.71rem;font-weight:600;color:var(--blue);text-transform:uppercase}
+.conv-date{font-size:.7rem;color:var(--text-3)}
+.conv-text{font-size:.84rem;color:var(--text-2)}
+.add-note-btn{display:flex;align-items:center;gap:5px;padding:7px 13px;background:var(--blue-light);color:var(--blue);border:none;border-radius:var(--radius-sm);font-family:inherit;font-size:.81rem;font-weight:600;cursor:pointer;margin-top:9px;transition:all .14s}
+.add-note-btn:hover{background:var(--blue);color:#fff}
+
+/* ── ALERT ── */
+.alert-banner{display:flex;align-items:center;gap:9px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);border-radius:var(--radius-sm);padding:8px 13px;margin-bottom:13px;font-size:.84rem;color:var(--orange)}
+
+/* ── BUTTONS ── */
+.btn-export{display:flex;align-items:center;gap:5px;padding:8px 13px;background:var(--surface2);border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.81rem;font-weight:500;color:var(--text-2);cursor:pointer;transition:all .14s}
+.btn-export:hover{border-color:var(--green);color:var(--green);background:var(--green-light)}
+.btn-add{display:flex;align-items:center;gap:5px;padding:8px 16px;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-sm);font-family:'Syne',sans-serif;font-size:.84rem;font-weight:600;cursor:pointer;transition:all .14s}
+.btn-add:hover{background:var(--blue-dark)}
+
+/* ── MISC ── */
+.view{display:none}.view.active{display:block}
+#toast{position:fixed;bottom:22px;right:22px;background:var(--surface3);color:var(--text);padding:10px 17px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:.84rem;font-weight:500;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transform:translateY(7px);transition:all .2s;z-index:300}
+#toast.show{opacity:1;transform:translateY(0)}
+.status-select{padding:3px 9px;border-radius:99px;border:1.5px solid var(--border2);font-size:.74rem;font-weight:600;cursor:pointer;outline:none;background:var(--surface2);font-family:inherit;color:var(--text)}
+.status-select option{background:var(--surface2)}
+input[type=date]{padding:5px 8px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.78rem;outline:none;background:var(--surface2);color:var(--text);color-scheme:dark}
+.empty-state{text-align:center;padding:48px 20px;color:var(--text-3)}
+.empty-state .icon{font-size:2rem;margin-bottom:9px}
+
+/* ── MOBILE ── */
+@media(max-width:768px){
+  .sidebar{width:100%;position:relative;height:auto;flex-direction:row;flex-wrap:wrap;padding:9px;border-right:none;border-bottom:1px solid var(--border)}
+  .sidebar-logo{padding-bottom:0}
+  .sidebar-footer{display:none}
+  .main{margin-left:0;padding:13px}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .form-grid{grid-template-columns:1fr}
+  .filters-bar{flex-direction:column;align-items:flex-start}
+  .search-box{max-width:100%;width:100%}
+}
+@media(max-width:480px){
+  .stats-grid{grid-template-columns:1fr}
+  .main-header{flex-direction:column;align-items:flex-start;gap:9px}
+}
+</style>
+</head>
+<body>
+
+<!-- ETHEREAL BG — CSS only, GPU composited -->
+<div id="eth" aria-hidden="true">
+  <div class="eb eb1"></div>
+  <div class="eb eb2"></div>
+  <div class="eb eb3"></div>
+</div>
+<div id="eth-v" aria-hidden="true"></div>
+
+<!-- CONFIG -->
+<div id="config-overlay">
+  <div id="config-box">
+    <h2>⚡ Configurar LocalCRM</h2>
+    <p>Ingresá las credenciales de tu proyecto Supabase para conectar el CRM.</p>
+    <div class="cfg-field"><label>Supabase URL</label><input id="cfg-url" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co"></div>
+    <div class="cfg-field"><label>Supabase Anon Key</label><input id="cfg-key" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></div>
+    <button class="btn-primary" id="cfg-save">Conectar →</button>
+    <p style="margin-top:13px;font-size:.74rem;color:var(--text-3)">Supabase → Settings → API</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <nav class="sidebar">
+    <div class="sidebar-logo">◈ LocalCRM</div>
+    <button class="nav-item active" onclick="showView('dashboard',this)">
+      <span class="icon">⊞</span> Dashboard
+      <span id="nav-badge" class="notif-badge" style="display:none">0</span>
+    </button>
+    <button class="nav-item" onclick="showView('kanban',this)"><span class="icon">⋮⋮</span> Pipeline</button>
+    <button class="nav-item" onclick="showView('contacts',this)"><span class="icon">◎</span> Contactos</button>
+    <div class="sidebar-footer"><button class="btn-settings" onclick="openConfig()">⚙ Configuración</button></div>
+  </nav>
+
+  <main class="main">
+    <div class="alert-banner" id="alert-48" style="display:none"><span>⚠</span><span id="alert-48-text"></span></div>
+
+    <!-- DASHBOARD -->
+    <div class="view active" id="view-dashboard">
+      <div class="main-header">
+        <div><div class="page-title">Dashboard</div><div class="page-subtitle" id="dash-date"></div></div>
+        <div class="header-actions"><button class="btn-add" onclick="openAddModal()">+ Nuevo contacto</button></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card stat-blue"><div class="stat-icon">📥</div><div class="stat-label">Contactos del mes</div><div class="stat-value" id="stat-total">—</div><div class="stat-sub">Acumulado mensual</div></div>
+        <div class="stat-card stat-red"><div class="stat-icon">🔥</div><div class="stat-label">Contactos calientes</div><div class="stat-value" id="stat-hot">—</div><div class="stat-sub">Activos ahora</div></div>
+        <div class="stat-card stat-orange"><div class="stat-icon">📅</div><div class="stat-label">Turnos esta semana</div><div class="stat-value" id="stat-turnos">—</div><div class="stat-sub">Agendados</div></div>
+        <div class="stat-card stat-green"><div class="stat-icon">💰</div><div class="stat-label">Tasa de conversión</div><div class="stat-value" id="stat-conv">—</div><div class="stat-sub">Clientes / total</div></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:.98rem">Contactos recientes</div>
+        <button class="btn-export" onclick="exportCSV()">⬇ Exportar CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Nombre</th><th>Canal</th><th>Calificación</th><th>Estado</th><th>Fecha entrada</th><th></th></tr></thead>
+        <tbody id="recent-tbody"><tr><td colspan="6" style="text-align:center;padding:34px;color:var(--text-3)">Cargando...</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- KANBAN -->
+    <div class="view" id="view-kanban">
+      <div class="main-header">
+        <div><div class="page-title">Pipeline Kanban</div><div class="page-subtitle">Arrastrá los contactos entre columnas</div></div>
+        <div class="header-actions"><button class="btn-add" onclick="openAddModal()">+ Nuevo</button></div>
+      </div>
+      <div class="filters-bar">
+        <div class="search-box"><span class="icon">🔍</span><input type="text" id="kanban-search" placeholder="Buscar…" oninput="renderKanban()"></div>
+        <div class="filter-group"><span class="filter-label">Canal:</span>
+          <button class="filter-btn active" onclick="setFilter('canal','all',this)">Todos</button>
+          <button class="filter-btn" onclick="setFilter('canal','whatsapp',this)">📱 WA</button>
+          <button class="filter-btn" onclick="setFilter('canal','instagram',this)">📸 IG</button>
+        </div>
+        <div class="filter-group"><span class="filter-label">Cal.:</span>
+          <button class="filter-btn active" onclick="setFilter('calificacion','all',this)">Todos</button>
+          <button class="filter-btn" onclick="setFilter('calificacion','caliente',this)">🔥</button>
+          <button class="filter-btn" onclick="setFilter('calificacion','tibio',this)">🌡</button>
+          <button class="filter-btn" onclick="setFilter('calificacion','frio',this)">❄️</button>
+        </div>
+      </div>
+      <div class="kanban-scroll"><div class="kanban-board" id="kanban-board"></div></div>
+    </div>
+
+    <!-- CONTACTS -->
+    <div class="view" id="view-contacts">
+      <div class="main-header">
+        <div><div class="page-title">Todos los Contactos</div><div class="page-subtitle" id="contacts-count">—</div></div>
+        <div class="header-actions"><button class="btn-export" onclick="exportCSV()">⬇ CSV</button><button class="btn-add" onclick="openAddModal()">+ Nuevo</button></div>
+      </div>
+      <div class="filters-bar">
+        <div class="search-box" style="max-width:100%;flex:1"><span class="icon">🔍</span><input type="text" id="contacts-search" placeholder="Buscar por nombre o teléfono…" oninput="renderContacts()"></div>
+        <div class="filter-group"><span class="filter-label">Canal:</span>
+          <button class="filter-btn active" onclick="setFilter('canal2','all',this)">Todos</button>
+          <button class="filter-btn" onclick="setFilter('canal2','whatsapp',this)">WA</button>
+          <button class="filter-btn" onclick="setFilter('canal2','instagram',this)">IG</button>
+        </div>
+        <div class="filter-group"><span class="filter-label">Cal.:</span>
+          <button class="filter-btn active" onclick="setFilter('cal2','all',this)">Todos</button>
+          <button class="filter-btn" onclick="setFilter('cal2','caliente',this)">🔥</button>
+          <button class="filter-btn" onclick="setFilter('cal2','tibio',this)">🌡</button>
+          <button class="filter-btn" onclick="setFilter('cal2','frio',this)">❄️</button>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Desde:</span><input type="date" id="date-from" onchange="renderContacts()">
+          <span class="filter-label">Hasta:</span><input type="date" id="date-to" onchange="renderContacts()">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Nombre</th><th>Teléfono</th><th>Canal</th><th>Calificación</th><th>Estado</th><th>Entrada</th><th>Último</th><th></th></tr></thead>
+        <tbody id="contacts-tbody"><tr><td colspan="8" style="text-align:center;padding:34px;color:var(--text-3)">Cargando...</td></tr></tbody></table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title" id="detail-name">Contacto</div><button class="modal-close" onclick="closeModal('modal-detail')">✕</button></div>
+    <div class="modal-body">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:13px" id="detail-badges"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px" id="detail-info"></div>
+      <div style="font-weight:600;font-size:.82rem;margin-bottom:6px;color:var(--text-2)">Mensaje inicial</div>
+      <div id="detail-msg" style="background:var(--surface2);border-radius:7px;padding:8px 10px;font-size:.84rem;color:var(--text);margin-bottom:13px"></div>
+      <div style="font-weight:600;font-size:.82rem;margin-bottom:6px;color:var(--text-2)">Notas</div>
+      <textarea id="detail-notes" style="width:100%;padding:8px 10px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.84rem;resize:vertical;min-height:64px;outline:none;background:var(--surface2);color:var(--text)" placeholder="Agregar nota…"></textarea>
+      <button class="add-note-btn" onclick="saveNotes()">💾 Guardar nota</button>
+      <div style="font-weight:600;font-size:.82rem;margin-top:16px;margin-bottom:6px;color:var(--text-2)">Historial</div>
+      <div class="conv-list" id="detail-convs"></div>
+      <div style="margin-top:13px;background:var(--surface2);border-radius:8px;padding:12px">
+        <div style="font-size:.78rem;font-weight:600;color:var(--text-2);margin-bottom:8px">+ Nueva conversación</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <select id="new-conv-tipo" style="padding:6px 8px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.82rem;outline:none;background:var(--surface);color:var(--text)">
+            <option value="consulta">Consulta</option><option value="presupuesto">Presupuesto</option><option value="turno">Turno</option><option value="otro">Otro</option>
+          </select>
+          <select id="new-conv-canal" style="padding:6px 8px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.82rem;outline:none;background:var(--surface);color:var(--text)">
+            <option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option>
+          </select>
+        </div>
+        <textarea id="new-conv-content" placeholder="Contenido…" style="width:100%;padding:6px 8px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;font-size:.82rem;resize:vertical;min-height:52px;outline:none;margin-bottom:6px;background:var(--surface);color:var(--text)"></textarea>
+        <button class="add-note-btn" onclick="saveConversation()">➕ Agregar</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div style="margin-right:auto;display:flex;align-items:center;gap:7px">
+        <span style="font-size:.76rem;color:var(--text-2)">Estado:</span>
+        <select id="detail-estado" class="status-select" onchange="saveEstado()">
+          <option value="nuevo">Nuevo</option><option value="interesado">Interesado</option>
+          <option value="turno_agendado">Turno agendado</option><option value="cliente">Cliente</option><option value="descartado">Descartado</option>
+        </select>
+      </div>
+      <button class="btn-secondary" onclick="closeModal('modal-detail')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Nuevo Contacto</div><button class="modal-close" onclick="closeModal('modal-add')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field"><label>Nombre *</label><input id="add-nombre" type="text" placeholder="Juan García"></div>
+        <div class="form-field"><label>Teléfono</label><input id="add-telefono" type="text" placeholder="+54 9 341 000-0000"></div>
+        <div class="form-field"><label>Canal *</label><select id="add-canal"><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option></select></div>
+        <div class="form-field"><label>Calificación</label><select id="add-calificacion"><option value="tibio">Tibio</option><option value="caliente">Caliente</option><option value="frio">Frío</option></select></div>
+        <div class="form-field full"><label>Mensaje inicial</label><textarea id="add-mensaje" placeholder="Primer mensaje…"></textarea></div>
+        <div class="form-field full"><label>Notas</label><textarea id="add-notas" placeholder="Notas internas…"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add')">Cancelar</button>
+      <button class="btn-primary" style="width:auto" onclick="addContact()">Guardar contacto</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── STATE ──
+let sb=null,allContacts=[],currentContact=null;
+const F={canal:'all',calificacion:'all',canal2:'all',cal2:'all'};
+const ESTADOS=['nuevo','interesado','turno_agendado','cliente','descartado'];
+const EL={nuevo:'Nuevo',interesado:'Interesado',turno_agendado:'Turno agendado',cliente:'Cliente',descartado:'Descartado'};
+const EC={nuevo:'badge-new',interesado:'badge-warm',turno_agendado:'badge-hot',cliente:'badge-client',descartado:'badge-disc'};
+const CC={caliente:'badge-hot',tibio:'badge-warm',frio:'badge-cold'};
+const CL={caliente:'🔥 Caliente',tibio:'🌡 Tibio',frio:'❄️ Frío'};
+const CH={whatsapp:'<span class="channel-wa">📱 WA</span>',instagram:'<span class="channel-ig">📸 IG</span>'};
+
+// ── INIT ──
+const su=localStorage.getItem('sb_url'),sk=localStorage.getItem('sb_key');
+if(su&&sk){document.getElementById('cfg-url').value=su;document.getElementById('cfg-key').value=sk;conn(su,sk)}
+document.getElementById('cfg-save').onclick=()=>{
+  const u=document.getElementById('cfg-url').value.trim(),k=document.getElementById('cfg-key').value.trim();
+  if(!u||!k)return toast('Completá ambos campos','error');
+  localStorage.setItem('sb_url',u);localStorage.setItem('sb_key',k);conn(u,k);
+};
+
+async function conn(u,k){
+  try{
+    sb=supabase.createClient(u,k);
+    const{error}=await sb.from('contactos').select('id').limit(1);
+    if(error)throw error;
+    document.getElementById('config-overlay').style.display='none';
+    document.getElementById('app').style.display='block';
+    document.getElementById('dash-date').textContent=new Date().toLocaleDateString('es-AR',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    await loadAll();rt();
+  }catch(e){toast('Error: '+(e.message||'Verificá credenciales'),'error')}
+}
+function openConfig(){document.getElementById('config-overlay').style.display='flex'}
+
+async function loadAll(){
+  const{data,error}=await sb.from('contactos').select('*').order('fecha_entrada',{ascending:false});
+  if(error)return toast('Error al cargar','error');
+  allContacts=data||[];rDash();rKanban();rCont();chkAlert();
+}
+function rt(){sb.channel('crm').on('postgres_changes',{event:'*',schema:'public',table:'contactos'},()=>loadAll()).subscribe()}
+
+// ── DASHBOARD ──
+function rDash(){
+  const now=new Date(),ms=new Date(now.getFullYear(),now.getMonth(),1),ws=new Date(now);
+  ws.setDate(now.getDate()-now.getDay());
+  const tm=allContacts.filter(c=>new Date(c.fecha_entrada)>=ms);
+  const hot=allContacts.filter(c=>c.calificacion==='caliente'&&c.estado!=='descartado');
+  const tur=allContacts.filter(c=>c.estado==='turno_agendado'&&new Date(c.fecha_ultimo_contacto||c.fecha_entrada)>=ws);
+  const cl=allContacts.filter(c=>c.estado==='cliente');
+  document.getElementById('stat-total').textContent=tm.length;
+  document.getElementById('stat-hot').textContent=hot.length;
+  document.getElementById('stat-turnos').textContent=tur.length;
+  document.getElementById('stat-conv').textContent=(allContacts.length?Math.round(cl.length/allContacts.length*100):0)+'%';
+  const nc=allContacts.filter(c=>c.estado==='nuevo').length,b=document.getElementById('nav-badge');
+  nc>0?(b.style.display='flex',b.textContent=nc):b.style.display='none';
+  const rc=allContacts.slice(0,20);
+  document.getElementById('recent-tbody').innerHTML=rc.length?rc.map(c=>`<tr>
+    <td class="td-name">${e(c.nombre)}</td><td>${CH[c.canal]||c.canal}</td>
+    <td><span class="badge ${CC[c.calificacion]||''}">${CL[c.calificacion]||c.calificacion}</span></td>
+    <td><span class="badge ${EC[c.estado]||''}">${EL[c.estado]||c.estado}</span></td>
+    <td>${fd(c.fecha_entrada)}</td>
+    <td><button class="action-btn" onclick="openDetail('${c.id}')">👁</button></td>
+  </tr>`).join(''):'<tr><td colspan="6" style="text-align:center;padding:36px;color:var(--text-3)">Sin contactos</td></tr>';
+}
+
+// ── FILTER ──
+function setFilter(k,v,btn){
+  btn.closest('.filter-group').querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');F[k]=v;
+  (k==='canal'||k==='calificacion')?rKanban():rCont();
+}
+
+// ── KANBAN ──
+let dragId=null;
+function rKanban(){
+  const q=(document.getElementById('kanban-search')?.value||'').toLowerCase();
+  const list=allContacts.filter(c=>(!q||c.nombre?.toLowerCase().includes(q)||c.telefono?.includes(q))&&(F.canal==='all'||c.canal===F.canal)&&(F.calificacion==='all'||c.calificacion===F.calificacion));
+  document.getElementById('kanban-board').innerHTML=ESTADOS.map(es=>`
+    <div class="kanban-col" ondragover="dov(event)" ondrop="dop(event,'${es}')">
+      <div class="kanban-col-header"><span class="col-title">${EL[es]}</span><span class="col-count">${list.filter(c=>c.estado===es).length}</span></div>
+      <div class="kanban-cards">${list.filter(c=>c.estado===es).map(c=>`
+        <div class="contact-card" draggable="true" ondragstart="dst(event,'${c.id}')" onclick="openDetail('${c.id}')">
+          ${stale(c)?'<span class="card-alert">⚠</span>':''}
+          <div class="card-name">${e(c.nombre)}</div>
+          <div class="card-phone">${e(c.telefono||'')}</div>
+          <div class="card-badges">
+            <span class="badge ${CC[c.calificacion]||''}">${CL[c.calificacion]||c.calificacion}</span>
+            <span class="badge badge-cold">${CH[c.canal]||c.canal}</span>
+          </div>
+          <div style="font-size:.68rem;color:var(--text-3);margin-top:5px">${ts(c.fecha_ultimo_contacto||c.fecha_entrada)}</div>
+        </div>`).join('')||'<div style="padding:16px 5px;text-align:center;color:var(--text-3);font-size:.76rem">Vacío</div>'}
+      </div>
+    </div>`).join('');
+}
+function dst(ev,id){dragId=id;ev.dataTransfer.effectAllowed='move'}
+function dov(ev){ev.preventDefault();ev.dataTransfer.dropEffect='move'}
+async function dop(ev,ne){
+  ev.preventDefault();if(!dragId)return;
+  const c=allContacts.find(x=>x.id===dragId);if(!c||c.estado===ne)return;
+  await sb.from('contactos').update({estado:ne,fecha_ultimo_contacto:new Date().toISOString()}).eq('id',dragId);
+  toast(`${c.nombre} → ${EL[ne]}`);await loadAll();dragId=null;
+}
+
+// ── CONTACTS TABLE ──
+function rCont(){
+  const q=(document.getElementById('contacts-search')?.value||'').toLowerCase();
+  const df=document.getElementById('date-from')?.value,dt=document.getElementById('date-to')?.value;
+  const list=allContacts.filter(c=>{
+    const d=new Date(c.fecha_entrada);
+    return(!q||c.nombre?.toLowerCase().includes(q)||c.telefono?.includes(q))&&
+      (F.canal2==='all'||c.canal===F.canal2)&&(F.cal2==='all'||c.calificacion===F.cal2)&&
+      (!df||d>=new Date(df))&&(!dt||d<=new Date(dt+'T23:59:59'));
+  });
+  document.getElementById('contacts-count').textContent=`${list.length} contacto${list.length!==1?'s':''}`;
+  document.getElementById('contacts-tbody').innerHTML=list.length?list.map(c=>`<tr>
+    <td class="td-name">${e(c.nombre)}</td><td>${e(c.telefono||'—')}</td><td>${CH[c.canal]||c.canal}</td>
+    <td><span class="badge ${CC[c.calificacion]||''}">${CL[c.calificacion]||c.calificacion}</span></td>
+    <td><select class="status-select" onchange="qSt('${c.id}',this.value)">${ESTADOS.map(es=>`<option value="${es}"${c.estado===es?' selected':''}>${EL[es]}</option>`).join('')}</select></td>
+    <td>${fd(c.fecha_entrada)}</td><td>${c.fecha_ultimo_contacto?fd(c.fecha_ultimo_contacto):'—'}</td>
+    <td><button class="action-btn" onclick="openDetail('${c.id}')">👁</button></td>
+  </tr>`).join(''):'<tr><td colspan="8"><div class="empty-state"><div class="icon">🔍</div><p>Sin resultados</p></div></td></tr>';
+}
+async function qSt(id,estado){
+  await sb.from('contactos').update({estado,fecha_ultimo_contacto:new Date().toISOString()}).eq('id',id);
+  await loadAll();toast('Estado actualizado');
+}
+
+// ── DETAIL ──
+async function openDetail(id){
+  const c=allContacts.find(x=>x.id===id);if(!c)return;currentContact=c;
+  document.getElementById('detail-name').textContent=c.nombre;
+  document.getElementById('detail-badges').innerHTML=`
+    <span class="badge ${CC[c.calificacion]||''}">${CL[c.calificacion]||c.calificacion}</span>
+    <span class="badge badge-new">${CH[c.canal]||c.canal}</span>
+    ${stale(c)?'<span class="badge badge-warm">⚠ Sin respuesta +48h</span>':''}`;
+  document.getElementById('detail-info').innerHTML=`
+    <div><div style="font-size:.7rem;color:var(--text-3)">TELÉFONO</div><div style="font-weight:500">${e(c.telefono||'—')}</div></div>
+    <div><div style="font-size:.7rem;color:var(--text-3)">CANAL</div><div>${CH[c.canal]||c.canal}</div></div>
+    <div><div style="font-size:.7rem;color:var(--text-3)">FECHA ENTRADA</div><div>${fd(c.fecha_entrada)}</div></div>
+    <div><div style="font-size:.7rem;color:var(--text-3)">ÚLTIMO CONTACTO</div><div>${c.fecha_ultimo_contacto?fd(c.fecha_ultimo_contacto):'—'}</div></div>`;
+  document.getElementById('detail-msg').textContent=c.mensaje_inicial||'—';
+  document.getElementById('detail-notes').value=c.notas||'';
+  document.getElementById('detail-estado').value=c.estado||'nuevo';
+  const{data:cv}=await sb.from('conversaciones').select('*').eq('contacto_id',id).order('fecha',{ascending:false});
+  document.getElementById('detail-convs').innerHTML=cv?.length?cv.map(v=>`
+    <div class="conv-item"><div class="conv-meta"><span class="conv-type">${v.tipo}</span><span class="conv-date">${fd(v.fecha)} · ${CH[v.canal]||v.canal}</span></div>
+    <div class="conv-text">${e(v.contenido)}</div></div>`).join(''):'<div style="color:var(--text-3);font-size:.82rem;padding:5px 0">Sin conversaciones.</div>';
+  openModal('modal-detail');
+}
+async function saveNotes(){
+  if(!currentContact)return;
+  await sb.from('contactos').update({notas:document.getElementById('detail-notes').value}).eq('id',currentContact.id);
+  toast('Nota guardada');await loadAll();
+}
+async function saveEstado(){
+  if(!currentContact)return;
+  await sb.from('contactos').update({estado:document.getElementById('detail-estado').value,fecha_ultimo_contacto:new Date().toISOString()}).eq('id',currentContact.id);
+  toast('Estado actualizado');await loadAll();
+}
+async function saveConversation(){
+  if(!currentContact)return;
+  const cont=document.getElementById('new-conv-content').value.trim();
+  if(!cont)return toast('Ingresá el contenido','error');
+  await sb.from('conversaciones').insert({contacto_id:currentContact.id,tipo:document.getElementById('new-conv-tipo').value,canal:document.getElementById('new-conv-canal').value,contenido:cont,fecha:new Date().toISOString()});
+  await sb.from('contactos').update({fecha_ultimo_contacto:new Date().toISOString()}).eq('id',currentContact.id);
+  document.getElementById('new-conv-content').value='';
+  toast('Conversación agregada');await openDetail(currentContact.id);await loadAll();
+}
+
+// ── ADD ──
+function openAddModal(){openModal('modal-add')}
+async function addContact(){
+  const nombre=document.getElementById('add-nombre').value.trim();
+  if(!nombre)return toast('El nombre es obligatorio','error');
+  const{error}=await sb.from('contactos').insert({nombre,telefono:document.getElementById('add-telefono').value.trim(),canal:document.getElementById('add-canal').value,calificacion:document.getElementById('add-calificacion').value,mensaje_inicial:document.getElementById('add-mensaje').value.trim(),notas:document.getElementById('add-notas').value.trim(),estado:'nuevo',fecha_entrada:new Date().toISOString(),fecha_ultimo_contacto:new Date().toISOString()});
+  if(error)return toast('Error: '+error.message,'error');
+  toast('Contacto agregado ✓');closeModal('modal-add');
+  ['add-nombre','add-telefono','add-mensaje','add-notas'].forEach(i=>document.getElementById(i).value='');
+  await loadAll();
+}
+
+// ── ALERTS ──
+function chkAlert(){
+  const n=allContacts.filter(c=>stale(c)&&c.estado!=='descartado'&&c.estado!=='cliente').length;
+  const b=document.getElementById('alert-48');
+  if(n){b.style.display='flex';document.getElementById('alert-48-text').textContent=`${n} contacto${n!==1?'s llevan':'lleva'} más de 48hs sin respuesta.`}
+  else b.style.display='none';
+}
+function stale(c){const r=c.fecha_ultimo_contacto||c.fecha_entrada;return r&&(Date.now()-new Date(r))>172800000}
+
+// ── EXPORT ──
+function exportCSV(){
+  const h=['nombre','telefono','canal','calificacion','estado','fecha_entrada','fecha_ultimo_contacto','notas'];
+  const csv=[h.join(','),...allContacts.map(c=>h.map(k=>`"${(c[k]||'').toString().replace(/"/g,'""')}"`).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`contactos_${new Date().toISOString().slice(0,10)}.csv`;a.click();toast('CSV exportado ✓');
+}
+
+// ── NAV / MODALS ──
+function showView(n,btn){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+n).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function openModal(id){document.getElementById(id).classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',ev=>{if(ev.target===m)m.classList.remove('open')}));
+
+// ── TOAST ──
+let tt;
+function toast(msg,type='ok'){
+  const t=document.getElementById('toast');t.textContent=msg;
+  t.style.borderColor=type==='error'?'var(--red)':'var(--border2)';
+  t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ── UTILS ──
+function e(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fd(s){if(!s)return'—';return new Date(s).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+function ts(s){if(!s)return'';const d=Date.now()-new Date(s),m=Math.floor(d/60000);if(m<60)return`hace ${m}m`;const h=Math.floor(m/60);if(h<24)return`hace ${h}h`;return`hace ${Math.floor(h/24)}d`}
+</script>
+</body>
+</html>
